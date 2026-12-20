@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'">
+  <title>Touch Controls</title>
+  <link rel="stylesheet" href="controls.css">
+</head>
+<body>
+  <header>
+    <img src="icons/joystick.png" alt="">
+    <strong>Touch Controls</strong>
+    <button id="close" aria-label="Close without saving">×</button>
+  </header>
+  <main>
+    <section id="workspace">
+      <div id="pad" aria-label="Touch layout preview"></div>
+    </section>
+    <aside>
+      <label for="which">Selected control</label>
+      <select id="which" aria-label="Selected control"></select>
+      <div id="sliders"></div>
+      <button id="reset">Reset control</button>
+    </aside>
+  </main>
+  <footer>
+    <span id="status" role="status">Drag a control to move it.</span>
+    <button id="shareControls">Share controls…</button>
+    <button id="loadControls">Import…</button>
+    <button id="test">Test layout</button>
+    <button id="cancel">Cancel</button>
+    <button id="save">Save</button>
+  </footer>
+  <button id="exitTest" hidden>Back to editor</button>
+  <script src="controls.js"></script>
+</body>
+</html>

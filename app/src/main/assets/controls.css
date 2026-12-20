@@ -1,0 +1,88 @@
+@font-face { font-family:MSW; src:url('MSW98UI-Regular.ttf') }
+@font-face { font-family:MSW; src:url('MSW98UI-Bold.ttf'); font-weight:bold }
+:root {
+  --face:#c0c0c0;
+  --raise:inset 1px 1px white,inset -1px -1px black,inset 2px 2px #dfdfdf,inset -2px -2px #808080;
+  --sink:inset 1px 1px #808080,inset -1px -1px white,inset 2px 2px black,inset -2px -2px #dfdfdf;
+}
+* { box-sizing:border-box; user-select:none; -webkit-tap-highlight-color:transparent }
+body {
+  margin:0; height:100vh; display:grid; overflow:hidden; padding:4px;
+  grid-template-rows:auto minmax(0,1fr) auto; gap:5px;
+  color:black; background:var(--face); box-shadow:var(--raise);
+  font:clamp(12px,min(2.15vw,4.2vh),21px) MSW,sans-serif;
+}
+header,footer { display:flex; align-items:center; gap:.45em }
+header { background:linear-gradient(90deg,navy,#1084d0); color:white; padding:3px 4px }
+header img { width:1.55em; height:1.55em; image-rendering:pixelated }
+button,select { color:black; font:inherit; border:0; border-radius:0; background:var(--face); touch-action:manipulation }
+button { padding:0 .7em; min-height:2em; box-shadow:var(--raise) }
+button:active { box-shadow:var(--sink) }
+button:focus-visible { outline:1px dotted black; outline-offset:-4px }
+#close { margin-left:auto; min-height:0; height:1.35em; width:1.5em; padding:0; font:bold 1.15em Arial }
+main { display:grid; grid-template-columns:minmax(0,1fr) clamp(168px,27vw,350px); min-height:0; gap:8px; padding:0 4px }
+#workspace { display:grid; place-items:center; min-width:0; min-height:0; padding:4px; background:#686868; box-shadow:var(--sink) }
+#pad {
+  position:relative; touch-action:none; overflow:hidden; background-color:#008080;
+  background-image:radial-gradient(#85bdbd 0.7px,transparent 1px);
+  background-size:16px 16px; outline:1px solid #003d3d;
+}
+.control {
+  position:absolute; display:grid; place-items:center; line-height:1;
+  padding:0; min-height:0; min-width:0; touch-action:none; font-weight:bold;
+  border-radius:3px; box-shadow:var(--raise),1px 2px #004a4a; white-space:nowrap;
+}
+.round,.stick,.knob { border-radius:50% }
+.control.round { border:1px solid #222; background:#e2e2e2; box-shadow:inset 2px 2px white,inset -2px -2px #888,1px 2px #004040 }
+.control.chosen { z-index:2; outline:2px solid #ffef79; outline-offset:1px }
+.control.chosen::after { content:''; position:absolute; inset:-3px; border:1px dashed #242424; pointer-events:none }
+.control.held { color:white; background:navy; box-shadow:var(--sink) }
+.stick { background:#005457; border:1px solid #d5f6ef; box-shadow:inset 1px 1px #002828 }
+.knob {
+  position:absolute; display:grid; place-items:center; width:48%; height:48%; left:50%; top:50%;
+  border:1px solid black; background:var(--face); color:#222; transform:translate(-50%,-50%);
+  box-shadow:inset 2px 2px white,inset -2px -2px #666,1px 2px #003333;
+}
+.dpad,.dpad.held { background:transparent; box-shadow:none }
+.dpad span { position:absolute; display:grid; place-items:center; width:33%; height:33%; background:var(--face); color:#222; box-shadow:var(--raise) }
+.dpad span:nth-child(1) { top:0 }
+.dpad span:nth-child(2) { bottom:0 }
+.dpad span:nth-child(3) { left:0 }
+.dpad span:nth-child(4) { right:0 }
+.dpad span.active { background:navy; color:white; box-shadow:var(--sink) }
+aside { display:flex; flex-direction:column; min-height:0; gap:.25em; padding:0 .25em; overflow-y:auto }
+select { width:100%; min-height:2em; padding:0 .45em; background:white; box-shadow:var(--sink) }
+#sliders { flex:1; display:grid; min-height:8.6em; padding:.1em 0 }
+.setting { display:grid; grid-template-columns:1fr auto; align-items:center; column-gap:.3em }
+output { color:#000060; text-align:right }
+.track { grid-column:1/-1; display:flex; gap:.35em; align-items:center; min-height:1.75em }
+.track button { width:2.1em; min-height:1.75em; padding:0; font-weight:bold }
+input { -webkit-appearance:none; appearance:none; width:0; flex:1; margin:0; height:1.8em; background:none; touch-action:none; font:inherit }
+input::-webkit-slider-runnable-track { height:4px; background:#808080; box-shadow:inset 1px 1px black,inset -1px -1px white }
+input::-webkit-slider-thumb { -webkit-appearance:none; width:1em; height:1.5em; margin-top:calc(2px - .75em); background:var(--face); box-shadow:var(--raise) }
+footer { margin:0 4px 3px }
+footer button { min-width:5.2em; height:2.2em }
+#save { outline:1px solid black; outline-offset:0 }
+#status { flex:1; box-shadow:inset 1px 1px #888,inset -1px -1px white; padding:.35em .5em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.testing #pad { position:fixed; inset:0; z-index:5; width:100vw!important; height:100vh!important }
+#exitTest { position:fixed; left:50%; bottom:2%; transform:translateX(-50%); z-index:6 }
+@media(max-height:330px) { body{gap:3px} #reset{min-height:1.75em} }
+
+
+#pad{background:linear-gradient(145deg,#293040,#121622);outline:1px solid #111}
+#pad .themed,#pad .themed span{background:none;box-shadow:none;border:0;border-radius:0;color:transparent}
+#pad .themed span{position:absolute;width:100%;height:100%;pointer-events:none}
+#pad .themed.dpad span{inset:0}
+.sprite{position:absolute;display:block;background-repeat:no-repeat;pointer-events:none}
+.sprite.held,.themed.held>.sprite.idle,.themed .active>.sprite.idle{display:none}
+.themed.held>.sprite.held,.themed .active>.sprite.held{display:block}
+#pad .themed.stick .knob{left:50%;top:50%;transform:translate(-50%,-50%)}
+#pad .themed.chosen{outline:2px solid #69eaff}
+
+#status{min-width:0}
+@media(max-width:680px){
+  footer{gap:4px;flex-wrap:wrap}
+  #status{flex-basis:100%}
+  footer button{flex:1;min-width:0;white-space:nowrap;padding-inline:4px}
+  footer #shareControls{flex:1.55}
+}

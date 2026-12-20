@@ -1,0 +1,42 @@
+[
+    {
+        "name":  "Qualcomm 840",
+        "file":  "Qualcomm_840_adpkg.zip",
+        "sha256":  "b3552a18196a74d6c24b23779ec9c773251bbcc09795f391eff7949802bffa29"
+    },
+    {
+        "name":  "Turnip T31v2",
+        "file":  "turnip_mrpurple_T31v2-toasted.adpkg.zip",
+        "sha256":  "f49f0b19e69220e7bd799094cc44c60cdea7451330c9c0ed43fb802095bfd610"
+    },
+    {
+        "name":  "Turnip v25.3.0 R4",
+        "file":  "Turnip_v25.3.0_R4_Gmem.zip",
+        "sha256":  "e9ae4135fa99101c9cc5ae04e5398282c1f1e6201b3d7d4c3a8ba78fadae7ef9"
+    },
+    {
+        "name":  "Turnip v26.0.0 R4",
+        "file":  "Turnip_v26.0.0_R4_Gmem.zip",
+        "sha256":  "1d16adbb509723502dbb6dec8745c0faebc588eb2ba36f5621ef0a244b4b431e"
+    },
+    {
+        "name":  "Turnip v26.0.0 R5",
+        "file":  "Turnip_v26.0.0_R5_Gmem.zip",
+        "sha256":  "038c12f993ee9ce2dcd0fb49ac6301a93aa96f744ede6d0c92194af2c8ac9d07"
+    },
+    {
+        "name":  "Turnip v26.0.0 R6",
+        "file":  "Turnip_v26.0.0_R6_Gmem.zip",
+        "sha256":  "c20a1f793545b3ca64abfa47b8a9280c15c27cb5d459f7cb15b64f756980dcf6"
+    },
+    {
+        "name":  "Turnip v26.0.0 R7",
+        "file":  "Turnip_v26.0.0_R7_Gmem.zip",
+        "sha256":  "52e4f37bf38e0ef027df15922773798119abcba693df045abf49bdb3b66342f0"
+    },
+    {
+        "name":  "Turnip v26.0.0 R8",
+        "file":  "Turnip_v26.0.0_R8_Gmem.zip",
+        "sha256":  "b60bffe2844a271cd293011de307fe06d28549bd5b93d03749b7c9f39af4114b"
+    }
+]

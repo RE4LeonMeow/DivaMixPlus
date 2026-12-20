@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<title>DivaMix+</title><link rel="stylesheet" href="desktop.css"><script defer src="desktop.js"></script>
+</head><body>
+<div id="intro" role="button" aria-label="Skip startup screen" tabindex="0"><img alt="" id="introImage"></div>
+<main id="stage" aria-label="DivaMix+">
+  <button id="start" class="home-button">Start</button>
+  <button id="settings" class="home-button">Settings</button>
+  <aside class="credit">ported by 4wu4<div id="quick"></div></aside>
+</main>
+<section id="panel" class="window" role="dialog" aria-labelledby="caption" hidden>
+  <header><img src="icons/directory_control_panel.png" alt=""><b id="caption">Settings</b><button class="close" id="closePanel" aria-label="Close settings"></button></header>
+  <nav aria-label="Settings navigation">
+    <details><summary><u>F</u>ile</summary><div class="menu"><button id="fileClose">Close</button></div></details>
+    <details><summary><u>V</u>iew</summary><div id="viewMenu" class="menu"><button data-page="settings">All settings</button></div></details>
+    <details><summary><u>H</u>elp</summary><div class="menu"><button data-page="socials">Socials</button><button id="about">About DivaMix+</button></div></details>
+    <button id="up" aria-label="Return to all settings">‹ Settings</button><span id="path"></span>
+  </nav>
+  <div class="paper" id="paper">
+    <div id="grid">
+      <button data-page="rom"><img src="icons/cd_drive.png" alt="">ROM</button>
+      <button data-page="display"><img src="icons/display_properties.png" alt="">Display</button>
+      <button id="controls"><img src="icons/joystick.png" alt="">Game Controllers</button>
+      <button id="plugins" hidden><img src="icons/directory_control_panel.png" alt="">Game &amp; Mods</button>
+      <button data-page="socials"><img src="icons/connected_world.png" alt="">Socials</button>
+      <button id="profiles" hidden><img src="icons/directory_open_file_mydocs-1.png" alt="">Share &amp; Import</button>
+      <button data-page="credits"><img src="icons/world_star-0.png" alt="">Credits</button>
+      <button data-page="logs"><img src="icons/logs.png" alt="">Logs</button>
+    </div>
+    <section id="credits" hidden aria-label="Credits">
+      <div class="author"><img src="icons/miku.png" alt="">4wu4 (Re4LeonMeow)</div>
+      <ul><li>THEJimothy11 <span aria-hidden="true">♥</span></li>
+          <li>TamalConCrocs <span aria-hidden="true">♥</span></li>
+          <li>X-O-V Creations <span aria-hidden="true">♥</span></li>
+          <li>Incomplete_Silence <span aria-hidden="true">♥</span></li>
+          <li>transnexxy <span aria-hidden="true">♥</span></li>
+          <li>Pelianali <span aria-hidden="true">♥</span></li>
+          <li>odete meow <span aria-hidden="true">♥</span></li>
+          <li>NgThenAn <span aria-hidden="true">♥</span></li>
+          <li>ConfyTheFurry <span aria-hidden="true">♥</span></li>
+          <li>Gobo <span aria-hidden="true">♥</span></li>
+          <li>Dlav97 <span aria-hidden="true">♥</span></li>
+          <li>SwollenFart <span aria-hidden="true">♥</span></li></ul>
+    </section>
+    <div id="socials" hidden></div>
+    <div id="rom" hidden></div>
+    <div id="logs" hidden><button class="bevel" id="saveLog">Save log as…</button><pre id="report"></pre></div>
+    <div id="display" hidden><fieldset><legend>Display</legend><label>Resolution <select id="resolutions"></select></label>
+      <label><input id="oversample" type="checkbox">Oversampling (experimental)</label>
+      <p id="aaHint">Use 1× to request extra samples for smoother edges. Higher GPU cost.</p>
+      <label>Screens <select id="screens"><option>Single screen</option><option>Fold · game above controls</option><option>Game on second display</option></select></label>
+      <p id="screenHint"></p>
+      <label>Picture <select id="aspect"><option>Use pause menu setting</option><option>Fit · keep proportions</option><option>Fill · crop edges</option><option>Stretch to screen</option><option>21:9 · requires camera mod</option></select></label>
+      <p id="aspectHint"></p>
+      <label><input id="skipIntro" type="checkbox">Go straight to launcher</label>
+      <button class="bevel" id="graphics">Graphics, effects &amp; speed…</button></fieldset>
+      <fieldset id="shaderSettings" hidden><legend>Shader cache</legend><button class="bevel" id="clearShaders">Clear shader cache…</button></fieldset></div>
+  </div>
+  <footer id="status" aria-live="polite"></footer>
+</section>
+<div id="shaderWindow" hidden><section class="window alert" role="dialog" aria-modal="true" aria-labelledby="shaderTitle">
+ <header><b id="shaderTitle">Shader cache</b></header>
+ <div class="shaderBody"><span id="setupLabel">Building first-time shader cache…</span>
+ <progress id="shaderBar" aria-label="Shaders prepared"></progress>
+ <span id="shaderCount"></span>
+ <div id="songActions" hidden><button class="bevel" id="backgroundSongs">Run in background</button>
+ <button class="bevel" id="cancelSongs">Cancel</button></div></div></section></div>
+<div id="modal" hidden>
+ <section class="window alert" role="alertdialog" aria-modal="true" aria-labelledby="alertTitle" aria-describedby="reason">
+  <header><b id="alertTitle"></b><button class="close" id="closeNotice" aria-label="Close message"></button></header>
+  <div class="message"><img id="messageIcon" src="icons/msg_error.png" alt=""><p id="reason"></p></div>
+  <div id="aboutBody" hidden>
+    <img src="icons/miku.png" alt="">
+    <div><b>DivaMix+</b><br>Android edition<br><span id="version"></span>
+      <p>Made by 4wu4</p><hr>
+      <div class="row">Device <span id="device"></span></div>
+      <div class="row">Available memory <span id="memory"></span></div>
+    </div>
+  </div>
+  <div class="actions"><button id="ok" class="bevel">OK</button> <button id="cancelNotice" class="bevel" hidden>Cancel</button></div>
+ </section>
+</div>
+</body></html>

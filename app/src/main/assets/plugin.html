@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Graphics &amp; Mods</title>
+<link rel="stylesheet" href="desktop.css"><link rel="stylesheet" href="plugin.css">
+<script defer src="plugin.js"></script></head>
+<body><section class="window" id="options">
+<header><img src="icons/display_properties.png" alt=""><b id="caption">Graphics &amp; Mods</b><button id="close" class="close" aria-label="Cancel"></button></header>
+<div id="tabs"></div><main id="fields"></main>
+<div id="bottom"><span id="feedback" role="status"></span><button class="bevel" id="reset">Reset tab</button><button class="bevel" id="cancel">Cancel</button><button class="bevel" id="save">Save</button></div>
+</section>
+<dialog class="window" id="confirm">
+<header><b>DivaMix+</b></header>
+<div class="message"><img src="icons/msg_information.png" alt=""><p id="question"></p></div>
+<form method="dialog"><button class="bevel" value="yes">Yes</button><button class="bevel" autofocus value="no">No</button></form>
+</dialog>
+<dialog class="window" id="ftDetails" aria-labelledby="ftTitle">
+<header><img src="icons/msg_information.png" alt=""><b id="ftTitle">Extra FT effects</b></header>
+<p>Leave this off for the recommended Future Tone look. Turn it on with Future Tone shaders to use Playtest 14’s lighting and blur. This may lower FPS and make eyes and mouths look brighter in dark scenes.</p>
+<form method="dialog"><button class="bevel" autofocus>OK</button></form>
+</dialog></body></html>

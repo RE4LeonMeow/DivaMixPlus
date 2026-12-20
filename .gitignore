@@ -1,0 +1,17 @@
+*.nsp
+*.xci
+*.nsz
+*.xcz
+*.keys
+*.jks
+*.keystore
+signing-key.json
+*.apk
+*.dmsv
+*.nca
+*.pyc
+__pycache__/
+local.properties
+.gradle/
+build/
+.toolchain/
