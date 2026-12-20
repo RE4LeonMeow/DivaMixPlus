@@ -2,7 +2,7 @@
   <img src="./logo.png" alt="DivaMix+" width="440">
 </h1>
 
-DivaMix+ is an unofficial native Android port of Hatsune Miku: Project DIVA Mega Mix for Nintendo Switch, powered by nx2android. It runs the game's ARM64 code natively on Android, with customizable touch controls, mod support and a Windows 98 inspired launcher.
+DivaMix+ is an unofficial native Android port of Hatsune Miku: Project DIVA Mega Mix for Nintendo Switch, powered by a customized fork of nx2android with additional Mali GPU optimizations, graphics settings, mod support, customizable touch controls and a Windows 98 inspired launcher.
 
 **1.0** · Android arm64 · `xyz.divamix.meow`
 
