@@ -19,6 +19,10 @@ public final class PluginSettings extends Activity {
     private static native void configure(int[] options);
     private WebView web;
     private Profiles profiles;
+    private static final int EXPORT_SAVE=24,IMPORT_SAVE=25;
+    private String saveId;
+    private boolean previousSave;
+    private File pendingSave;
     private boolean paused, busy;
     private final Set<String> staged=new HashSet<>();
     private JSONObject candidate;
@@ -29,6 +33,7 @@ public final class PluginSettings extends Activity {
         }
     }
     @Override protected void onDestroy(){
+        clearPendingSave();
         for(String id:new ArrayList<>(staged))discard(id);
         super.onDestroy();
     }
@@ -90,7 +95,10 @@ public final class PluginSettings extends Activity {
     }
     interface BatchProgress {void update(int number,int count,int percent);}
     static void prepareSongs(Context c,File game,BatchProgress progress) throws IOException {
+        SaveArchive.recover(c.getFilesDir());
         prepareLibrary(c,game,progress);
+        File parent=songSave.isEmpty()?c.getFilesDir():new File(songSave).getParentFile();
+        SaveArchive.recover(parent);
         if(state(c).optInt("ghostTest")==1){
             String next=GhostRule.apply(game,c.getCacheDir(),preparedPaths);
             PlaytestLog.event(c,next.equals(preparedPaths)?"Ghost Rule test skipped, database differs":
@@ -98,7 +106,7 @@ public final class PluginSettings extends Activity {
             preparedPaths=next;
         }
         SongJob.checkCancelled();
-        DriverPack.prepare(c,state(c).optInt("driver",-1));
+        DriverPack.prepare(c,StartupProfile.recovery(c)?0:state(c).optInt("driver",-1));
         if(state(c).optInt("ftUi",-1)==1){
             File source=songSave.isEmpty()?c.getFilesDir():new File(songSave).getParentFile();
             File profile=new File(source,"ft-ui-profile");
@@ -110,6 +118,7 @@ public final class PluginSettings extends Activity {
                 Files.move(stage.toPath(),profile.toPath(),StandardCopyOption.ATOMIC_MOVE);
             }
             songSave=new File(profile,"save").getAbsolutePath();
+            SaveArchive.recover(profile);
         }
     }
     private static void prepareLibrary(Context c,File game,BatchProgress progress) throws IOException {
@@ -171,7 +180,8 @@ public final class PluginSettings extends Activity {
         preparedPaths=paths;
     }
     static void start(Context c) {
-        JSONObject s=state(c);
+        JSONObject s=StartupProfile.runtime(c,state(c));
+        PlaytestLog.event(c,"Compatibility startup "+StartupProfile.recovery(c)+", page size "+android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE));
         apply(s);
         try {
             // Legacy presets may still contain an experimental display rate.
@@ -198,9 +208,17 @@ public final class PluginSettings extends Activity {
             android.app.ActivityManager.MemoryInfo mem=new android.app.ActivityManager.MemoryInfo();
             c.getSystemService(android.app.ActivityManager.class).getMemoryInfo(mem);
             int memory=s.optInt("memory",-1);
-            boolean limited=memory==1 || (memory<0 && (mem.totalMem<6000L*1048576 || mem.lowMemory ||
+            int ram=s.optInt("ramTarget",-1);
+            if(!Profiles.validRamTarget(ram))ram=-1;
+            // Do not use the upstream termination watchdog as a RAM limit.
+            if(ram>0)Os.setenv("DIVAMIX_RAM_TARGET_MB",Integer.toString(ram),true);
+            else Os.unsetenv("DIVAMIX_RAM_TARGET_MB");
+            PlaytestLog.event(c,"RAM target "+(ram<0?"Unlimited":ram+" MiB (soft)"));
+            boolean limited=ram>0 || memory==1 || (memory<0 && (mem.totalMem<6000L*1048576 || mem.lowMemory ||
                     // This model can report ample free RAM before the 1.6 GiB graphics pool opens.
                     "RMX3630".equalsIgnoreCase(android.os.Build.MODEL) ||
+                    mem.availMem<4096L*1048576 ||
+                    StartupProfile.recovery(c) ||
                     PlaytestLog.previousLowMemory(c)));
             if(limited){
                 Os.setenv("DIVAMIX_LOW_MEMORY","1",true);
@@ -214,7 +232,7 @@ public final class PluginSettings extends Activity {
             Os.setenv("DM_VK_ASYNC_PIPE","0",true);
             PlaytestLog.event(c,"Synchronous first draws, self shadow off "+(s.optInt("noSelfShadow")==1)+
                 ", shadows off "+(s.optInt("noShadows")==1)+", SSS "+s.optInt("sss",-1)+", tone "+s.optInt("tone",-1));
-            Os.setenv("DM_VK_MEMLOG","15",true);
+            Os.setenv("DM_VK_MEMLOG",ram>0?"5":"15",true);
             boolean direct=s.optInt("directPresent",-1)==1;
             // Keep the frame limiter and FIFO vsync, skip the optional extra
             // predicted delivery delay on drivers with display timing.
@@ -267,6 +285,43 @@ public final class PluginSettings extends Activity {
         if(!isFinishing() && !isDestroyed()) web.evaluateJavascript("statusText("+JSONObject.quote(text)+")",null);
     }
     public final class Bridge {
+        @JavascriptInterface public String saveProfiles(){
+            JSONArray result=new JSONArray();
+            if(paused || TrialGame.active)return result.toString();
+            try{
+                File root=getFilesDir();
+                List<String> ids=SaveArchive.profiles(root);
+                for(String id:ids){
+                    File dir=SaveArchive.folder(root,id);
+                    result.put(new JSONObject().put("id",id).put("name",SaveArchive.label(id))
+                        .put("date",new File(dir,"save").lastModified())
+                        .put("previous",SaveArchive.hasSave(SaveArchive.backup(dir))));
+                }
+                return result.toString();
+            }catch(Exception e){return "null";}
+        }
+        @JavascriptInterface public void saveFile(String id,boolean previous){
+            runOnUiThread(()->pickSave(id,previous));
+        }
+        @JavascriptInterface public void confirmSave(boolean yes){
+            runOnUiThread(()->{
+                if(pendingSave==null)return;
+                File stage=pendingSave;pendingSave=null;
+                String id=saveId;
+                boolean apply=yes && savesAvailable();
+                new Thread(()->{
+                    String message=yes?"Close the game before importing.":"Import canceled.";
+                    try{
+                        if(apply){
+                            SaveArchive.install(SaveArchive.folder(getFilesDir(),id),stage);
+                            message="Imported "+SaveArchive.label(id)+". Ready for the next launch.";
+                        }
+                    }catch(IOException e){message="Could not install this save. Check free space and try again.";}
+                    finally{discardSave(stage);}
+                    finishTransfer(message);
+                },"install-save").start();
+            });
+        }
         @JavascriptInterface public void profile(String snapshot){
             runOnUiThread(()->{if(!paused && !busy)profiles.pick(snapshot);});
         }
@@ -319,7 +374,7 @@ public final class PluginSettings extends Activity {
                     for(int i=0;i<now.length();i++)added.add(now.getJSONObject(i).getString("id"));
                     runOnUiThread(()->staged.removeAll(added));
                 }
-                if(paused)apply(s);
+                if(paused)apply(StartupProfile.runtime(c,s));
                 else if(old!=null && now!=null) {
                     Set<String> keep=new HashSet<>();
                     for(int i=0;i<now.length();i++)keep.add(now.getJSONObject(i).getString("id"));
@@ -337,8 +392,94 @@ public final class PluginSettings extends Activity {
               catch(JSONException e){return "Invalid settings.";}
         }
     }
+    private boolean savesAvailable(){return !paused && !TrialGame.active && SongJob.current==null;}
+    private static void discardSave(File stage){
+        try{SaveArchive.remove(stage);}catch(IOException ignored){}
+    }
+    private void clearPendingSave(){
+        File stage=pendingSave;pendingSave=null;
+        if(stage!=null)new Thread(()->discardSave(stage),"discard-save").start();
+    }
+    private void pickSave(String id,boolean previous){
+        if(busy)return;
+        if(!savesAvailable()){update("Close the game before transferring saves.");return;}
+        boolean export=id!=null;
+        Intent pick=new Intent(export?Intent.ACTION_CREATE_DOCUMENT:Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE).setType(export?"application/zip":"*/*");
+        if(export){
+            try{SaveArchive.folder(getFilesDir(),id);}catch(IOException e){update("Choose a save first.");return;}
+            String date=new java.text.SimpleDateFormat("yyyyMMdd-HHmmss",Locale.ROOT).format(new Date());
+            pick.putExtra(Intent.EXTRA_TITLE,"DivaMix-"+SaveArchive.label(id).replace(" · ","-").replace(' ','-')+
+                (previous?"-previous":"")+"-"+date+".zip");
+        }
+        saveId=id;previousSave=previous;
+        try{startActivityForResult(pick,export?EXPORT_SAVE:IMPORT_SAVE);}
+        catch(ActivityNotFoundException e){update("No file picker available.");}
+    }
+    private void finishTransfer(String message){
+        runOnUiThread(()->{
+            busy=false;
+            if(!isDestroyed() && !isFinishing()){
+                web.evaluateJavascript("importing(false)",null);
+                update(message);
+            }
+        });
+    }
+    private void transferSave(boolean export,Uri uri){
+        if(busy || !savesAvailable()){update("Close the game before transferring saves.");return;}
+        if(uri==null || !"content".equals(uri.getScheme()) || (export && saveId==null)){
+            update("Choose the save file again.");return;
+        }
+        busy=true;
+        String id=saveId;
+        boolean previous=previousSave;
+        web.evaluateJavascript("importing(true)",null);
+        update(export?"Exporting game data…":"Checking save ZIP…");
+        new Thread(()->{
+            File stage=null;
+            try{
+                if(export){
+                    File dir=SaveArchive.folder(getFilesDir(),id);
+                    if(previous)dir=SaveArchive.backup(dir);
+                    try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                        if(out==null)throw new IOException();
+                        SaveArchive.write(dir,id,out);
+                    }
+                    finishTransfer("Exported "+SaveArchive.label(id)+" to a ZIP.");
+                }else{
+                    stage=Files.createTempDirectory(getFilesDir().toPath(),".incoming-").toFile();
+                    String loaded;
+                    try(InputStream in=getContentResolver().openInputStream(uri)){
+                        if(in==null)throw new IOException();
+                        loaded=SaveArchive.read(in,stage);
+                    }
+                    File dir=SaveArchive.folder(getFilesDir(),loaded);
+                    SaveArchive.recover(dir);
+                    String question="Import "+SaveArchive.label(loaded)+"? "+
+                        (SaveArchive.hasSave(dir)?"This replaces your progress now. One previous save will be kept. ":"This creates a save now. ")+
+                        (loaded.startsWith("main")?"":"Use the same song packs to play it. ")+
+                        "Other profiles stay unchanged.";
+                    File ready=stage;
+                    runOnUiThread(()->{
+                        if(isFinishing() || isDestroyed()){discardSave(ready);return;}
+                        pendingSave=ready;saveId=loaded;
+                        web.evaluateJavascript("ask("+JSONObject.quote(question)+",answer=>Options.confirmSave(answer))",null);
+                    });
+                    stage=null;
+                }
+            }catch(Exception e){
+                finishTransfer(export?"Export failed. Check free space or try another folder.":
+                    "Import failed. Choose an intact DivaMix+ save ZIP (up to 128 MiB).");
+            }finally{if(stage!=null)discardSave(stage);}
+        },"transfer-save").start();
+    }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
+        if(request==EXPORT_SAVE || request==IMPORT_SAVE){
+            if(result==RESULT_OK && data!=null)transferSave(request==EXPORT_SAVE,data.getData());
+            else update("Save transfer canceled.");
+            return;
+        }
         if(profiles.result(request,result,data))return;
         if((request!=8 && request!=9) || paused || result!=RESULT_OK || data==null || data.getData()==null || busy)return;
         Uri uri=data.getData();

@@ -151,3 +151,62 @@ static int swap_make(void) {"""),
         }
         if (!(lib = dlopen("libvulkan.so",'''),
     ])
+
+    # Upgrade cached sources patched with the earlier six choices.
+    core = android / "gfx_vk_core.c"
+    if "if(mb<2560 || mb>6144)mb=0;" in core.read_text(encoding="utf-8"):
+        patch(core,[("if(mb<2560 || mb>6144)mb=0;","if(mb<2048 || mb>12288)mb=0;")])
+    # Optional resident-memory target. A block becomes eligible only once the
+    # last image in it has passed the existing deferred GPU cleanup.
+    patch(android / "gfx_vk_core.c", [
+        ("static VkDeviceSize img_class_size(int c)", """#include <malloc.h>
+static int diva_ram_target(void) {
+    static _Atomic int cached=-1;
+    int mb=atomic_load(&cached);
+    if(mb<0) {
+        const char *opt=getenv("DIVAMIX_RAM_TARGET_MB");
+        mb=opt?atoi(opt):0;
+        if(mb<2048 || mb>12288)mb=0;
+        atomic_store(&cached,mb);
+    }
+    return mb;
+}
+static VkDeviceSize img_class_size(int c)"""),
+        ("b->nslot = (uint32_t)(bs / img_class_size(c));", """// Smaller pools avoid reserving 32 MiB for one or two uncommon images.
+        if(diva_ram_target() && bs>(8u<<20))bs=8u<<20;
+        b->nslot = (uint32_t)(bs / img_class_size(c));"""),
+        ("static void *memlog_main(void *arg) {", """static void diva_ram_check(const char *st,const char *mi) {
+    int target=diva_ram_target();
+    if(!target)return;
+    long rss=kb_of(st,"VmRSS:")/1024,avail=kb_of(mi,"MemAvailable:")/1024;
+    if(rss<=0 || (rss<target-128 && (avail<=0 || avail>640)))return;
+    static unsigned cooldown;
+    if(cooldown){--cooldown;return;}
+    cooldown=2;
+    imgblk *idle=NULL;
+    uint64_t bytes=0;
+    pthread_mutex_lock(&g_imgblk_mu);
+    for(int i=0;i<IMG_CLASSES;i++){
+        imgblk **cursor=&g_imgblk[i];
+        while(*cursor){
+            imgblk *b=*cursor;
+            if(b->nfree!=b->nslot){cursor=&b->next;continue;}
+            *cursor=b->next;
+            b->next=idle;
+            idle=b;
+            bytes+=img_class_size(i)*b->nslot;
+        }
+    }
+    pthread_mutex_unlock(&g_imgblk_mu);
+    while(idle){
+        imgblk *b=idle;idle=b->next;
+        vkFreeMemory(V.dev,b->m,NULL);
+        free(b);
+    }
+    mallopt(M_PURGE,0);
+    VKLOG("[DivaMix+] RAM target %d MiB, resident %ld MiB, idle GPU blocks released %.1f MiB",target,rss,bytes/1048576.);
+}
+static void *memlog_main(void *arg) {"""),
+        ('        const char *some = slurp_small("/proc/pressure/memory",',
+         '        diva_ram_check(st,mi);\n        const char *some = slurp_small("/proc/pressure/memory",')
+    ])

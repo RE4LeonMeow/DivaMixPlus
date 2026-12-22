@@ -86,3 +86,9 @@ footer button { min-width:5.2em; height:2.2em }
   footer button{flex:1;min-width:0;white-space:nowrap;padding-inline:4px}
   footer #shareControls{flex:1.55}
 }
+
+/* Keep Android WebView controls in the desktop theme. */
+button, input[type=button], input[type=submit]{-webkit-appearance:none;appearance:none;border-radius:0;text-transform:none;font-family:MSW,sans-serif}
+
+button,button *,summary,[role="button"],label,img{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
+textarea,input[type="text"],#report{user-select:text;-webkit-user-select:text}

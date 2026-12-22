@@ -81,9 +81,9 @@ public final class PlaytestLog extends Application {
                            line.contains("window frame rate ") || line.contains("DM_VK_DRIVER") || line.contains("Vulkan driver ") || line.contains("[DivaMix+] ")){
                             if(text.length()<6000)text.append(line,0,Math.min(220,line.length())).append('\n');
                         }else if(line.contains("[mem] process:") || line.contains("FATAL") || line.contains("CRASH sig=") ||
-                           line.contains("[vk] [RED]") || line.contains("replay up to present") || line.contains("replay per frame") || line.contains("VK_ERROR_") ||
+                           line.contains("[RED]") || line.contains("failed to open") || line.contains("not found") || line.contains("out of memory") || line.contains("replay up to present") || line.contains("replay per frame") || line.contains("VK_ERROR_") ||
                            line.contains("[nvn] on-screen up to frame") || line.contains("[perf] latency (last")){
-                            if(tail.size()==12)tail.removeFirst();
+                            if(tail.size()==28)tail.removeFirst();
                             tail.addLast(line.substring(0,Math.min(320,line.length())));
                         }
                     }

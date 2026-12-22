@@ -37,7 +37,7 @@ final class SongLibrary {
                 requested=stem+(usm?".usm":".mp4");
             }
             values.put("movie_file_name",requested);
-            values.putIfAbsent("movie_surface","FRONT");
+            if(!StageLibrary.has(root))values.putIfAbsent("movie_surface","FRONT");
             if(!values.containsKey("stage") && !values.containsKey("pv_expression.file_name")
                 && values.values().contains("CMN_POSE_DEFAULT_T"))values.putIfAbsent("movie_pv_type","ONLY");
         }
@@ -51,6 +51,11 @@ final class SongLibrary {
         }
         void validate() throws IOException {
             normalizeMovie();
+            if(StageLibrary.has(root)){
+                String exp=values.get("pv_expression.file_name");
+                if(exp!=null && exp.matches("rom/pv_expression/exp_PV[0-9]+[.]bin") && !new File(root,exp).isFile())
+                    values.remove("pv_expression.file_name");
+            }
             if(!values.containsKey("song_name") && !values.containsKey("song_name_en"))
                 throw new IOException("Missing song title for PV "+id+".");
             asset(values.get("song_file_name"));
@@ -119,13 +124,23 @@ final class SongLibrary {
         Matcher thumbs=Pattern.compile("SPR_SEL_PVTMB_([0-9]{3})").matcher(
             new String(Files.readAllBytes(spr.toPath()),StandardCharsets.ISO_8859_1));
         while(thumbs.find())used.add(Integer.parseInt(thumbs.group(1)));
-        StringBuilder map=new StringBuilder(),db=new StringBuilder(base).append('\n');
+        StringBuilder map=new StringBuilder();
+        TreeMap<Integer,StringBuilder> custom=new TreeMap<>();
         int next=833;
-        for(Song song:songs.values())song.validate();
         for(Song song:songs.values()){
-            while(used.contains(next))next++;
-            if(next>=999)throw new IOException("No free song slots.");
-            song.slot=next++;
+            song.validate();
+            // The stage, camera and motion selectors use the original PV number.
+            if(StageLibrary.has(song.root)){
+                if(song.id<=0||song.id>=999||!used.add(song.id))throw new IOException("3D song slot "+song.id+" is already occupied.");
+                song.slot=song.id;
+            }
+        }
+        for(Song song:songs.values()){
+            if(!StageLibrary.has(song.root)){
+                while(used.contains(next))next++;
+                if(next>=999)throw new IOException("No free song slots.");
+                song.slot=next++;
+            }
             map.append(song.id).append('=').append(song.slot).append('\n');
             String movie=song.values.get("movie_file_name");
             if(movie!=null && movie.toLowerCase(Locale.ROOT).endsWith(".usm")){
@@ -135,6 +150,8 @@ final class SongLibrary {
                 video.convert(song.asset(movie),dest);
                 song.values.put("movie_file_name",output);
             }
+            StringBuilder db=new StringBuilder();
+            custom.put(song.slot,db);
             song.values.put("pack","1");
             song.values.remove("mdata.flag");
             song.values.remove("rank_board_id");
@@ -142,9 +159,26 @@ final class SongLibrary {
                 db.append("pv_").append(song.code()).append('.').append(entry.getKey()).append('=')
                   .append(entry.getValue()).append('\n');
         }
+        // A reader scanning forward by PV number can miss 800..831 if
+        // those entries are appended after 832. Preserve stock ordering.
+        StringBuilder db=new StringBuilder(base.length()+65536);
+        Matcher entries=Pattern.compile("(?m)^pv_(\\d+)\\.").matcher(base);
+        int start=0;
+        while(!custom.isEmpty()&&entries.find()){
+            int number=Integer.parseInt(entries.group(1));
+            if(custom.firstKey()>=number)continue;
+            db.append(base,start,entries.start());start=entries.start();
+            while(!custom.isEmpty()&&custom.firstKey()<number)db.append(custom.pollFirstEntry().getValue());
+        }
+        db.append(base,start,base.length()).append('\n');
+        for(StringBuilder group:custom.values())db.append(group);
         profile=digest(map.toString());
         write(new File(root,"slots.txt"),map.toString().getBytes(StandardCharsets.UTF_8));
         write(new File(root,"rom_switch/rom/pv_db.txt"),db.toString().getBytes(StandardCharsets.UTF_8));
         SongSprites.merge(this,rom);
+        try{StageLibrary.merge(this,rom);}
+        catch(IndexOutOfBoundsException | java.nio.BufferOverflowException | IllegalArgumentException bad){
+            throw new IOException("Invalid 3D song table. Disable the affected pack.",bad);
+        }
     }
 }

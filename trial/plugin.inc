@@ -74,6 +74,31 @@ static void diva_thumbnails(module_t *m,int count){
 #undef DIV_EMIT
 #undef DIV_CALL
 }
+// SetCameraData in the supplied US 1.0.6 freecam.cpp restores a scripted
+// shot before each draw. Match its camera-only override while a manual
+// shot is live. This uses the same reserved game text page as thumbnails.
+// The read-only adapter is created at boot, never edited during playback.
+static _Atomic uint32_t diva_manual_shot;
+static int diva_camera_supported;
+static void diva_prepare_camera(module_t *m){
+    const uint32_t set=0x25f250, slot=0x9fafe0;
+    if(diva_word(m->base+set)!=0xf8404008 || diva_word(m->base+set+4)!=0xb9400c09 ||
+       diva_word(m->base+set+8)!=0x905950ea)return;
+    for(uint32_t p=slot;p<slot+32;p+=4)if(diva_word(m->base+p))return;
+    const uint32_t camera[]={
+        0x580000c8, // ldr x8, manual shot flag address
+        0x88dffd08, // ldar w8,[x8]
+        0x35000068, // cbnz w8, return
+        0xf8404008, // original camera load
+        0x14000000u | (((set+4-(slot+16))>>2)&0x03ffffffu),
+        0xd65f03c0
+    };
+    uintptr_t flag=(uintptr_t)&diva_manual_shot;
+    memcpy(m->base+slot,camera,sizeof camera);
+    memcpy(m->base+slot+sizeof camera,&flag,sizeof flag);
+    DCHANGE("PV camera control",{set,0xf8404008,0x14000000u|((slot-set)>>2)});
+    diva_camera_supported=1;
+}
 static void diva_plugin_boot(module_t *m) {
     if(strcmp(m->name,"main"))return;
     if(strcmp(m->build_id,"179265bd41f7781dac979e7770201124") || m->file_image_len!=0xce8000 ||
@@ -108,6 +133,7 @@ static void diva_plugin_boot(module_t *m) {
         LOG("[DivaMix+] custom song library active, %s thumbnail sets",thumbs);
         diva_thumbnails(m,atoi(thumbs));
     }
+    diva_prepare_camera(m);
     uint32_t ret=0xd65f03c0u,nop=0xd503201fu,zero=0x52800000u,one=zero+32;
     // MikuMikuSwitchPlugin FTRestoration::init / extraFtGraphics.
     // Validate the entire lighting and blur group before changing any flags.
@@ -220,6 +246,7 @@ static _Atomic int diva_in_round,diva_manual_faces;
 int diva_touch_faces(void) {return atomic_load(&diva_menu_faces) || atomic_load(&diva_manual_faces);}
 int diva_round(void) {return atomic_load(&diva_in_round);}
 void diva_toggle_faces(void) {atomic_fetch_xor(&diva_manual_faces,1);}
+#include "diva_camera.inc"
 void diva_plugin_frame(void) {
     uint8_t *b=diva_main;
     if(!b)return;
@@ -252,6 +279,13 @@ void diva_plugin_frame(void) {
     // The game's own pause menu shares the gameplay scene (freecam.cpp).
     static int was_paused;
     int paused=round_active && diva_word(b+0xbe9b1048)==3;
+    int watch=round_active && diva_word(b+0x4d285858)==1 &&
+        diva_word(b+0x4d2c9990)==3 && diva_word(b+0xb2e1bbcc)!=1;
+    float *view=(float*)diva_data((uintptr_t)(b+0xb2c7b818),8*sizeof(float));
+    diva_pv_frame(view,watch && view,paused);
+    uint32_t manual=diva_camera_supported && watch && view && (atomic_load(&diva_pv)&DIVA_CAM)!=0;
+    if(atomic_exchange(&diva_manual_shot,manual)!=manual)
+        LOG("[DivaMix+] PV shot %s",manual?"manual":"scripted");
     if(scene!=previous || sub!=previous_sub || paused!=was_paused){
         was_paused=paused;
         atomic_store(&diva_manual_faces,0);
@@ -265,23 +299,25 @@ void diva_plugin_frame(void) {
     uint8_t *table=b+0x4d488000ULL+0x65708f90ULL;
     // US plugin RandomInitHook. The menu and shader preferences are independent.
     // Only the explicit FT shading option requests the non-toon profile.
-    static int reported=-1;
+    static int reported=-1; static uint32_t reported_scene=~0u;
     uint8_t *config=diva_data(diva_addr(b+0xcdf838),0x80);
     int ft=DOPT(D_FT_LIGHT)==1;
     if(config && config[0x7f]<=1 && diva_word(table)<=1){
         if(ft){
             config[0x7f]=1;
             diva_set(16,table,1,0);
-            diva_set(17,table+4,DOPT(D_FT_FULL)==1,0x00b0811a);
+            // Keep the FT material flags independent of output height and shadow-map size.
+            // Heavy blur and postprocessing remain exclusive to Extra FT effects.
+            diva_set(17,table+4,1,0x00b0811a);
         }
         // FTRestoration: native -aa. Keep SSAA independent of the FT look.
         if(DOPT(D_SSAA)==1 && diva_word(config+0x28)<=1)
             diva_set(18,config+0x28,1,1);
-        if(reported!=ft){
+        if(reported!=ft || scene!=reported_scene){
             LOG("[DivaMix+] extra FT %d, SSAA requested %d, native aa %u", DOPT(D_FT_FULL)==1,DOPT(D_SSAA)==1,diva_word(config+0x28));
             LOG("[DivaMix+] character shading %s, no_npr %d, ADP %u, graphics flags %08x",
                 ft?"Future Tone":"game default",config[0x7f],diva_word(table),diva_word(table+4));
-            reported=ft;
+            reported=ft; reported_scene=scene;
         }
     }
     int scale=DOPT(D_SCALE),fixed=scale>=300 && scale<1000;

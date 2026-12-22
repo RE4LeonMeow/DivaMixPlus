@@ -272,6 +272,43 @@ public final class Library extends Activity {
                 PlaytestLog.event(Library.this,"Render height set to " + height + "p");
             }
         }
+        @JavascriptInterface public int gameStorage(){
+            return GameStorage.card(Library.this)?(GameStorage.root(Library.this)==null?3:2):
+                (GameStorage.removable(Library.this)==null?0:1);
+        }
+        @JavascriptInterface public void moveStorage(boolean card){
+            runOnUiThread(()->{
+                if(reading||TrialGame.active||SongJob.current!=null)return;
+                reading=true;refresh();
+                getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                web.evaluateJavascript("setupProgress(0,0)",null);
+                new Thread(()->{
+                    long[] last={0};String result;boolean ok;
+                    try{
+                        result=GameStorage.change(Library.this,card,(done,total)->{
+                            if(done-last[0]<(32L<<20)&&done!=total)return;
+                            last[0]=done;
+                            runOnUiThread(()->{if(!isDestroyed())web.evaluateJavascript("setupProgress("+done+","+total+")",null);});
+                        });
+                        ok=true;
+                    }catch(Exception e){result="Could not move game data. Check free space and the SD card. "+e.getMessage();ok=false;}
+                    final String text=result;final boolean success=ok;
+                    runOnUiThread(()->{
+                        reading=false;
+                        if(isDestroyed())return;
+                        getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                        web.evaluateJavascript("endShaderProgress()",null);refresh();
+                        if(success)info("Storage",text);else message("Storage",text);
+                    });
+                },"game-storage").start();
+            });
+        }
+        @JavascriptInterface public void editController() {
+            runOnUiThread(()->{if(!reading && resumed)startActivity(new Intent(Library.this, ControllerEditor.class));});
+        }
+        @JavascriptInterface public void wish(){
+            runOnUiThread(()->{if(!reading && resumed)startActivity(new Intent(Library.this,Holiday.class).putExtra("wish",true));});
+        }
         @JavascriptInterface public void editControls() {
             PlaytestLog.event(Library.this,"Touch editor opened");
             runOnUiThread(() -> startActivity(new Intent(Library.this, LayoutEditor.class)));
@@ -301,6 +338,7 @@ public final class Library extends Activity {
                 refresh();
             }catch(IOException e){message("DLC",e.getMessage());return;}
         }
+        if(game==null && GameStorage.card(this)){message("Storage","Reconnect the SD card containing your game data.");return;}
         if(!PreparedGame.ready(game)) {
             if(!selected.contains(BASE_ID) || !selected.contains(UPDATE_ID)){
                 web.evaluateJavascript("missingForBoot("+selected.contains(BASE_ID)+")",null);
@@ -352,7 +390,18 @@ public final class Library extends Activity {
                 reading=false;
                 web.evaluateJavascript("endShaderProgress()",null);
                 refresh();
-                if(feedback==null){if(resumed)startActivity(new Intent(this,TrialGame.class));}
+                if(feedback==null){
+                    if(!resumed)return;
+                    try{
+                        System.loadLibrary("dmhost");
+                    }catch(UnsatisfiedLinkError loadFailure){
+                        String detail=String.valueOf(loadFailure.getMessage()).replaceAll("/[^ ]+","[file]");
+                        PlaytestLog.event(this,"Android loader API "+android.os.Build.VERSION.SDK_INT+": "+detail.substring(0,Math.min(220,detail.length())));
+                        message("Game library","Android could not load the game library. Open Settings > Logs for details.");
+                        return;
+                    }
+                    startActivity(new Intent(this,TrialGame.class));
+                }
                 else message("Shader cache",feedback);
             });
         },"shader-cache").start();

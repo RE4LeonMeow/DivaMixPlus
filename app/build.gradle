@@ -7,7 +7,7 @@ android {
         applicationId 'org.megamix.launcher'
         minSdk 29
         targetSdk 35
-        versionCode 3
-        versionName '0.3-dev'
+        versionCode 393250
+        versionName '1.01'
     }
 }

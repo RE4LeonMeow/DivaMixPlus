@@ -59,6 +59,9 @@ final class GpuChoice {
     // 2 = proprietary 840, kept manual. 3 = T31v2, 9 = Turnip 26 R8.
     static int auto(int model){
         if(model>=600 && model<700)return 3;
+        // Both 720 reports (Auto and manual R8) showed unstable lighting.
+        // Leave manual selections available for driver comparisons.
+        if(model==720)return 0;
         if(model>=700 && model<900)return 9;
         return 0;
     }

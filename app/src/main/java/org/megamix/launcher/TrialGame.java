@@ -82,6 +82,7 @@ public final class TrialGame extends org.nx2a.ExternalActivity {
         try {
             java.io.File game=PreparedGame.folder(this);
             if(game==null)throw new IllegalStateException("Game storage is unavailable.");
+            ControllerProfiles.activate(this);
             Os.setenv("DIVAMIX_CONTENT_DIR",game.getAbsolutePath(),true);
             Os.setenv("DM_SHARED_FONT_EXT",new java.io.File(game,"nintendo_ext.ttf").getAbsolutePath(),true);
             java.io.File addons = new java.io.File(game,"aoc");
@@ -91,6 +92,9 @@ public final class TrialGame extends org.nx2a.ExternalActivity {
             Os.setenv("DIVAMIX_AVC_FOUR_SLOTS","1",true);
             if ("RMX3630".equalsIgnoreCase(android.os.Build.MODEL)) {
                 Os.setenv("DIVAMIX_PRESENT_720","1",false);
+                // On the G99, avoid spending two milliseconds polling each
+                // long wait. Keep short handoffs and the game clock intact.
+                Os.setenv("DM_YIELD_BACKOFF","100:750",false);
             }
         } catch (ErrnoException e) { throw new IllegalStateException("Could not configure the game runtime.",e); }
         active=true;

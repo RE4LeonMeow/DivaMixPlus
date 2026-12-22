@@ -1,7 +1,8 @@
 'use strict';
+if(!Element.prototype.replaceChildren)Element.prototype.replaceChildren=function(...items){this.textContent='';this.append(...items);};
 const $=id=>document.getElementById(id);
 const paused=Options.paused(), state=JSON.parse(Options.read());
-state.packs ||= [];
+if(!state.packs)state.packs=[];
 const rates={30:'30 FPS',60:'60 FPS'};
 function normalizeRate(settings){
  delete settings.refresh;
@@ -34,7 +35,8 @@ const tabs={
  'FXAA':[['subpixel','Subpixel',0,100,75],['edge','Edge threshold',1,100,17],['edgeMin','Minimum edge',0,100,8]],
  'Speed':[['fps','Frame rate',rates],
   ['modelFix','Missing models workaround',{0:'Off',1:'On'}],
-  ['memory','Memory saver',{0:'Off',1:'On'}],
+  ['startup','Compatibility startup',{0:'Off',1:'On'}],['memory','Memory saver',{0:'Off',1:'On'}],
+  ['ramTarget','RAM limit (soft)',{2048:'2 GB',2304:'2.25 GB',2560:'2.5 GB',2816:'2.75 GB',3072:'3 GB',3328:'3.25 GB',3584:'3.5 GB',3840:'3.75 GB',4096:'4 GB',4608:'4.5 GB',5120:'5 GB',5632:'5.5 GB',6144:'6 GB',6656:'6.5 GB',7168:'7 GB',7680:'7.5 GB',8192:'8 GB',10240:'10 GB',12288:'12 GB'}],
   ['driver','Vulkan driver',drivers],['profilePasses','Log GPU timings'],
   ['directPresent','Low latency (test)']],
  'Game':[['touchMode','Input at launch',{0:'Virtual gamepad',1:'Touch input (unrecommended)'}],['skipLogos','Skip startup logos'],['noMovie','Disable PV movies'],['noLyrics','Hide lyrics'],['noHands','Disable hand scaling'],
@@ -53,9 +55,14 @@ function check(text,on,fn){
  label.append(c,document.createTextNode(text));return label;
 }
 function field([key,title,spec,max,normal]){
- const val=state[key]??(key==='fps'?60:key==='touchMode'?0:-1);
+ const val=state[key]!=null?state[key]:(key==='fps'?60:key==='touchMode'?0:-1);
  if(spec===undefined){
-  const control=check(title,val===1,v=>state[key]=v?1:-1);
+  const control=check(title,val===1,v=>{
+   state[key]=v?1:-1;
+   if(key==='ftFull' && v)state.ftLight=1;
+   if(key==='ftLight' && !v)state.ftFull=-1;
+   if(key==='ftLight'||key==='ftFull'){draw();statusText('Save and restart to apply Future Tone lighting.');}
+  });
   if(key!=='ftFull')return control;
   const row=node('div'), info=button('',()=>$('ftDetails').showModal());
   row.className='ftRow';info.className='ftInfo';info.setAttribute('aria-label','About Extra FT effects');
@@ -64,7 +71,7 @@ function field([key,title,spec,max,normal]){
  }
  if(typeof spec==='object'){
   const label=node('label',title),select=node('select');
-  if(key!=='fps'&&key!=='touchMode')select.add(new Option(({memory:'Auto',driver:'Auto'})[key]||'Game default',-1));
+  if(key!=='fps'&&key!=='touchMode')select.add(new Option(({memory:'Auto',driver:'Auto',startup:'Auto',ramTarget:'Unlimited'})[key]||'Game default',-1));
   for(const [k,v] of Object.entries(spec))select.add(new Option(v,k));
   select.value=String(val);select.onchange=()=>{
    const choice=Number(select.value);
@@ -72,6 +79,8 @@ function field([key,title,spec,max,normal]){
    if(key==='touchMode'&&state[key]===1)ask('Also enable Tap Play once per save in Customization → Game/Control Config → Arcade Mode → Tap Play. Use touch input?',yes=>{
        if(!yes){state.touchMode=0;select.value='0';}
    });
+   if(key==='ramTarget')statusText(choice<0?'No RAM target. Restart to apply.':'Trims idle memory near this target. Required game data may exceed it. Restart to apply.');
+   if(key==='startup')statusText('Restart with system driver, memory saver, logo skip and basic effects. Settings stay saved.');
    if(key==='driver')statusText('Auto checks the GPU. Bundled drivers are for Adreno only.');
   };
   label.append(select);return label;
@@ -138,6 +147,27 @@ function profileResult(values,message){
  }
  statusText(message);
 }
+function saveFiles(box){
+ const list=JSON.parse(Options.saveProfiles());
+ if(!list){box.append(node('p','Could not open save profiles. Check available storage.'));return;}
+ list.sort((a,b)=>b.date-a.date);
+ const row=node('label','Game save');
+ row.className='saveProfile';
+ const select=node('select');
+ select.setAttribute('aria-label','Game save profile');
+ for(const p of list){
+  select.add(new Option(p.name+' · '+new Date(p.date).toLocaleString(),p.id));
+ }
+ if(!list.length){select.add(new Option('No saves yet',''));select.disabled=true;}
+ row.append(select);
+ const send=button('Export save…',()=>Options.saveFile(select.value,false));
+ const load=button('Import save…',()=>Options.saveFile(null,false));
+ const previous=button('Export previous save…',()=>Options.saveFile(select.value,true));
+ send.disabled=!list.length;
+ select.onchange=()=>{previous.hidden=!list.some(p=>p.id===select.value&&p.previous);};
+ select.onchange();
+ box.append(row,send,load,previous);
+}
 function draw(){
  const box=$('fields');box.replaceChildren();box.scrollTop=0;
  for(const b of $('tabs').children)b.setAttribute('aria-pressed',String(b.textContent===current));
@@ -148,7 +178,7 @@ function draw(){
   FXAA:'These overrides apply when FXAA is active. Select FXAA on the Effects tab.',
   Speed:'Choose 30 FPS for less heat or 60 FPS for smoother motion.',
   Game:'Touch uses handheld mode. Future Tone uses a separate save. Restart to apply.',
-  Profiles:'Share saves a .mikusettings file. Import loads settings for review. Press Save to apply it. Controls have their own files in Game Controllers.',
+  Profiles:'Settings use .mikusettings files. Game progress uses a separate DivaMix+ ZIP for each profile.',
   Mods:'Import one unpacked mod at a time. The first enabled mod wins conflicts.'
  }[current]);info.className='note';box.append(info);
  $('reset').hidden=current==='Mods'||current==='Profiles';
@@ -159,6 +189,7 @@ function draw(){
   share.className+=' share profileButton';load.className+=' profileButton';
   box.append(share,load);
  }
+ if(current==='Profiles')saveFiles(box);
  if(current==='Speed'){
   box.append(button('720p · 30 FPS cooling preset',()=>{
     Object.assign(state,{fps:30,scale:1000,upscale:-1,oversample:-1,aa:2,noDof:1,shadowMap:512,directPresent:1});
@@ -172,10 +203,14 @@ function draw(){
     draw();statusText('Original lighting and color settings restored. Save and restart.');
   }));
  }
- statusText(current==='Mods'?'Custom songs use a separate save. DLL mods are unsupported.':paused && current!=='Effects'?'Save, then resume to see changes.':'Save to keep your selections.');
+ statusText(current==='Profiles'?'Save ZIPs restore their own profile after confirmation.':current==='Mods'?'Custom songs use a separate save. DLL mods are unsupported.':paused && current!=='Effects'?'Save, then resume to see changes.':'Save to keep your selections.');
 }
 for(const name of Object.keys(tabs))$('tabs').append(button(name,()=>{current=name;draw();}));
 $('reset').onclick=()=>{for(const [key] of tabs[current])delete state[key];draw();};
 $('cancel').onclick=$('close').onclick=()=>Options.close();
 $('save').onclick=()=>{const error=Options.save(JSON.stringify(state));if(error)statusText(error);else Options.close();};
 draw();
+
+document.addEventListener('contextmenu',e=>{
+    if(e.target.closest('button,summary,[role="button"],label,img') && !e.target.closest('input,textarea'))e.preventDefault();
+});

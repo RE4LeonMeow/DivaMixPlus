@@ -26,24 +26,26 @@ public final class Holiday extends Activity implements SurfaceHolder.Callback {
         else if(state==null)greet();
     }
     private void greet(){
+        boolean wish=getIntent().getBooleanExtra("wish",false);
+        String greeting=wish?"sayori":GREETING;
         NotificationManager n=getSystemService(NotificationManager.class);
         n.createNotificationChannel(new NotificationChannel("holiday","Holiday greetings",NotificationManager.IMPORTANCE_DEFAULT));
         if(n.areNotificationsEnabled() && n.getNotificationChannel("holiday").getImportance()!=NotificationManager.IMPORTANCE_NONE){
             try{
-                n.notify(1312,new Notification.Builder(this,"holiday").setSmallIcon(getApplicationInfo().icon)
-                    .setContentTitle("DivaMix+").setContentText(GREETING)
-                    .setStyle(new Notification.BigTextStyle().bigText(GREETING)).setAutoCancel(true).build());
+                n.notify(wish?1313:1312,new Notification.Builder(this,"holiday").setSmallIcon(getApplicationInfo().icon)
+                    .setContentTitle(wish?null:"DivaMix+").setContentText(greeting)
+                    .setStyle(new Notification.BigTextStyle().bigText(greeting)).setAutoCancel(true).build());
                 return;
             }catch(SecurityException ignored){}
         }
-        Toast.makeText(this,GREETING,Toast.LENGTH_LONG).show();
+        Toast.makeText(this,greeting,Toast.LENGTH_LONG).show();
     }
     @Override public void onRequestPermissionsResult(int code,String[] p,int[] result){
         super.onRequestPermissionsResult(code,p,result);
         if(code==82)greet();
     }
     @Override public void surfaceCreated(SurfaceHolder holder){
-        try(AssetFileDescriptor fd=getAssets().openFd("tetooo.mp4")){
+        try(AssetFileDescriptor fd=getAssets().openFd(getIntent().getBooleanExtra("wish",false)?"mywishforfuture.mp4":"tetooo.mp4")){
             movie=new MediaPlayer();
             movie.setDisplay(holder);
             movie.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength());

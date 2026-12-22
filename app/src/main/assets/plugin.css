@@ -38,3 +38,12 @@ output{min-width:40px;text-align:right;font-variant-numeric:tabular-nums}
 #ftDetails form{display:flex;justify-content:center;padding-bottom:12px}
 #ftDetails button{min-width:90px}
 #fields .profileButton{margin:7px 0;min-height:42px}
+#fields .saveProfile{grid-column:1/-1;align-items:center;border-top:1px solid #888;padding:5px 0;gap:12px}
+#fields .saveProfile select{flex:1;max-width:none;min-width:0}
+#fields .saveProfile~button{min-height:40px;margin-bottom:4px}
+
+/* Keep Android WebView controls in the desktop theme. */
+button, input[type=button], input[type=submit]{-webkit-appearance:none;appearance:none;border-radius:0;text-transform:none;font-family:MSW,sans-serif}
+
+button,button *,summary,[role="button"],label,img{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
+textarea,input[type="text"],#report{user-select:text;-webkit-user-select:text}

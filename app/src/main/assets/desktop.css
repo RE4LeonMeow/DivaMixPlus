@@ -87,3 +87,16 @@ nav details[open] summary{box-shadow:var(--sink)}.menu{position:absolute;z-index
 #grid button{width:100%;max-width:138px}
 @media(max-width:500px){#grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 #viewMenu{max-height:62vh;overflow-y:auto}
+
+/* Keep Android WebView controls in the desktop theme. */
+button, input[type=button], input[type=submit]{-webkit-appearance:none;appearance:none;border-radius:0;text-transform:none;font-family:MSW,sans-serif}
+
+
+@media(min-width:650px){#grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+#grid button{text-align:center}
+#romEntry,#start{touch-action:none}
+
+button,button *,summary,[role="button"],label,img{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
+textarea,input[type="text"],#report{user-select:text;-webkit-user-select:text}
+
+#grid button{justify-content:flex-start;padding:7px 2px 3px;gap:6px;min-height:88px}#grid button img{width:40px;height:40px;flex-shrink:0;object-fit:contain}

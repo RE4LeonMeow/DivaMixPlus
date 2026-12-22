@@ -1,4 +1,5 @@
 'use strict';
+if(!Element.prototype.replaceChildren)Element.prototype.replaceChildren=function(...items){this.textContent='';this.append(...items);};
 const byId = id => document.getElementById(id);
 const slotNames = ['Base game', 'Update 1.0.6', 'DLC (optional)'];
 let page = 'home';
@@ -83,6 +84,14 @@ function sync(rows, resolution, busy, installed, pending=0) {
         container.append(section);
     });
     if (Diva.runtimeInstalled()) {
+        const storage=Diva.gameStorage();
+        const card=storage===2||storage===3;
+        const storageButton=node('button','bevel',card?'Use internal storage…':'Use SD card…');
+        storageButton.disabled=busy||storage===0||storage===3;
+        storageButton.onclick=()=>notice('Game storage',installed?
+          'Copy and verify the installed game and DLC, then remove the old app-managed copy? Keep both volumes connected. Saves, mods and shader cache stay on the phone.':
+          'Install game data on '+(card?'internal storage':'the SD card')+'? Saves and mods stay on the phone.',card?'storagePhone':'storageCard',true);
+        container.append(node('p','installedNote',['Internal storage · No writable SD card detected','Internal storage','SD card · Keep it inserted to play','Reconnect the original SD card'][storage]),storageButton);
         const importButton=node('button','bevel','Advanced: import prepared folder…');
         importButton.disabled=busy;
         importButton.onclick=()=>Diva.choosePreparedFolder();
@@ -102,7 +111,7 @@ function importProgress(done,total) {
 }
 function notice(title, text, next = null, info = false) {
     destination = next;
-    byId('cancelNotice').hidden=!['clearShaders','keys'].includes(next);
+    byId('cancelNotice').hidden=!['clearShaders','keys','storageCard','storagePhone'].includes(next);
     byId('aboutBody').hidden=true;
     byId('reason').parentElement.hidden=false;
     returnFocus = document.activeElement;
@@ -121,6 +130,7 @@ function dismiss(accept) {
     byId('panel').inert = false;
     const next = accept && destination;
     destination = null;
+    if(next==='storageCard'||next==='storagePhone'){show('rom');Diva.moveStorage(next==='storageCard');return;}
     if (next === 'clearShaders') { show('display'); Diva.clearShaders(); return; }
     if (next === 'keys') {
         show(page);
@@ -128,7 +138,7 @@ function dismiss(accept) {
         return;
     }
     show(next || page);
-    if (next) byId('rom').querySelector('button')?.focus();
+    if (next) {const target=byId('rom').querySelector('button');if(target)target.focus();}
     else if (returnFocus && returnFocus.isConnected) returnFocus.focus();
 }
 
@@ -220,7 +230,8 @@ document.addEventListener('click', event => {
     });
 });
 byId('up').onclick = () => show('settings');
-byId('controls').onclick = () => Diva.editControls();
+byId('controls').onclick=()=>Diva.editControls();
+byId('controller').onclick=()=>Diva.editController();
 byId('saveLog').onclick = () => Diva.saveLog();
 byId('closeNotice').onclick = () => dismiss(false);
 byId('ok').onclick = () => dismiss(true);
@@ -255,34 +266,37 @@ byId('cancelNotice').onclick=()=>dismiss(false);
     button.append(document.createTextNode(label));button.onclick=()=>Diva.social(i);
     byId('socials').append(button);
 });
-const start=byId('start');
-let timer,owner,consumed=false;
-function stopHold(){
-    if(owner!=null)Diva.holding(false);
-    clearTimeout(timer);owner=null;
-}
-start.oncontextmenu=e=>e.preventDefault();
-start.onpointerdown=e=>{
-    if(!e.isPrimary || e.button!==0)return;
-    consumed=false;
-    owner=e.pointerId;
-    Diva.holding(true);
-    start.setPointerCapture(owner);
-    timer=setTimeout(()=>{
-        if(owner==null || start.disabled || document.hidden || page!=='home')return;
-        consumed=true;stopHold();Diva.holiday();
-    },39000);
-};
-start.onpointermove=e=>{
-    const rect=start.getBoundingClientRect();
-    if(e.pointerId===owner && (e.clientX<rect.left || e.clientX>rect.right || e.clientY<rect.top || e.clientY>rect.bottom)){
-        consumed=true;stopHold();
+// Keep short taps separate from a completed long press, including the
+// delayed click sent by some Android WebViews when focus returns.
+function holdAction(button,delay,screen,tap,hold){
+    let timer,owner,consumed=false;
+    function stop(){
+        if(owner!=null)Diva.holding(false);
+        clearTimeout(timer);
+        owner=null;
     }
-};
-start.onpointerup=start.onpointercancel=start.onlostpointercapture=e=>{if(owner===e.pointerId)stopHold();};
-window.addEventListener('blur',stopHold);
-document.addEventListener('visibilitychange',stopHold);
-start.onclick=()=>{if(!consumed)Diva.startPressed();consumed=false;};
+    function cancel(){if(owner!=null)consumed=true;stop();}
+    button.onpointerdown=e=>{
+        if(!e.isPrimary || e.button!==0 || owner!=null)return;
+        consumed=false;owner=e.pointerId;
+        button.setPointerCapture(owner);Diva.holding(true);
+        timer=setTimeout(()=>{
+            if(owner==null || button.disabled || document.hidden || page!==screen){cancel();return;}
+            consumed=true;stop();hold();
+        },delay);
+    };
+    button.onpointermove=e=>{
+        const r=button.getBoundingClientRect();
+        if(e.pointerId===owner && (e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom))cancel();
+    };
+    button.onpointerup=e=>{if(owner===e.pointerId)stop();};
+    button.onpointercancel=button.onlostpointercapture=e=>{if(owner===e.pointerId)cancel();};
+    window.addEventListener('blur',cancel);
+    document.addEventListener('visibilitychange',cancel);
+    button.onclick=e=>{if(!consumed || e.detail===0)tap();consumed=false;};
+}
+holdAction(byId('start'),39000,'home',()=>Diva.startPressed(),()=>Diva.holiday());
+holdAction(byId('romEntry'),11000,'settings',()=>show('rom'),()=>Diva.wish());
 byId('clearShaders').onclick = () => notice('Clear shader cache?', 'DivaMix+ will rebuild the shaders the next time you start the game.', 'clearShaders',true);
 function shaderProgress(done,total) {
     byId('songActions').hidden=true;
@@ -352,3 +366,8 @@ function saveDisplay(){
 }
 byId('resolutions').onchange=e=>{Diva.resolution(Number(e.target.value));saveDisplay();};
 for(const name of ['screens','aspect','skipIntro','oversample'])byId(name).onchange=saveDisplay;
+
+
+document.addEventListener('contextmenu',e=>{
+    if(e.target.closest('button,summary,[role="button"],label,img') && !e.target.closest('input,textarea'))e.preventDefault();
+});

@@ -14,6 +14,7 @@ final class Profiles {
     private static final Map<String,int[]> CHOICES=new LinkedHashMap<>();
     static {
         CHOICES.put("scale",new int[]{300,400,500,600,667,675,750,800,900,1000});
+        CHOICES.put("ramTarget",new int[]{2048,2304,2560,2816,3072,3328,3584,3840,4096,4608,5120,5632,6144,6656,7168,7680,8192,10240,12288});
         CHOICES.put("upscale",new int[]{1080,1440});
         CHOICES.put("shadowMap",new int[]{512,768});
         CHOICES.put("reflect",new int[]{256,512,1024});
@@ -22,6 +23,7 @@ final class Profiles {
         CHOICES.put("refresh",new int[]{90,120,180,240});
     }
     private static final String RANGES="tone:3 exposure:500 gamma:300 saturation:100 pse:100 shadowStrength:100 reflectQuality:100 subpixel:100 edge:100 edgeMin:100 aa:2 filter:5 dim:85 memory:1 touchMode:1 modelFix:1";
+    static boolean validRamTarget(int mb){return valid("ramTarget",mb);}
     private static boolean valid(String k,int x){
         if(CHOICES.containsKey(k)){
             for(int v:CHOICES.get(k))if(x==v)return true;

@@ -1,4 +1,5 @@
 'use strict';
+if(!Element.prototype.replaceChildren)Element.prototype.replaceChildren=function(...items){this.textContent='';this.append(...items);};
 
 const names = {
     a:'A', b:'B', x:'X', y:'Y', l:'L', r:'R', zl:'ZL', zr:'ZR',
@@ -263,3 +264,7 @@ byId('test').onclick = () => testMode(true);
 byId('exitTest').onclick = () => testMode(false);
 addEventListener('resize',fit);
 fit();
+
+document.addEventListener('contextmenu',e=>{
+    if(e.target.closest('button,summary,[role="button"],label,img') && !e.target.closest('input,textarea'))e.preventDefault();
+});

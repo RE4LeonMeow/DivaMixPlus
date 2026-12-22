@@ -18,7 +18,7 @@ bt = tools / "sdk/build-tools/34.0.0"
 jdk = tools / "jdk-17"
 pack = src.parent / "roms/nx2android-1.0.6"
 stock = pack / "HatsuneMikuProjectDivaMegaMix.apk"
-target = src.parent / "DivaMixPlus-1.0.apk"
+target = src.parent / "DivaMixPlus-1.01.apk"
 if "--preview" in sys.argv:
     target = tools / "DivaMixPlus-preview.apk"
 app = src / "app/src/main"
@@ -30,7 +30,7 @@ work = src.parent / "roms" / (game_id + "_build")
 ui_files = """icons/world_star-0.png icons/directory_open_file_mydocs-1.png logoname.png caution.png background.png button.png controls.css controls.html controls.js
 desktop.css desktop.js index.html MSW98UI-Bold.ttf MSW98UI-Regular.ttf
 plugin.css plugin.html plugin.js icons/cd_drive.png icons/directory_control_panel.png
-icons/display_properties.png icons/joystick.png icons/logs.png icons/msg_error.png
+icons/display_properties.png icons/joystick.png icons/phone.png icons/logs.png icons/msg_error.png
 icons/connected_world.png icons/youtube.png icons/twitter.png icons/twitch.png
 icons/msg_information.png icons/ko-fi.png icons/discord.png icons/github.png icons/miku.png""".split()
 host_files = """assets/overlay/theme.tsv assets/overlay/tablet.png assets/overlay/phone.png
@@ -212,6 +212,8 @@ def build(tmp):
     if not mobile.is_file() or mobile.stat().st_mtime < original.stat().st_mtime:
         run("powershell.exe", "-NoProfile", "-File", src / "tools/Prepare-Holiday.ps1")
     files["assets/tetooo.mp4"] = mobile.read_bytes()
+    files["assets/switch controller.png"] = (app / "assets/switch controller.png").read_bytes()
+    files["assets/mywishforfuture.mp4"] = (src.parent / "mywishforfuture.mp4").read_bytes()
     for name in ui_files:
         files["assets/" + name] = (app / "assets" / name).read_bytes()
     key = json.loads((settings / "signing-key.json").read_text())
@@ -223,7 +225,7 @@ def build(tmp):
         staged.write_bytes(sign_v2(*parts,{k:int(v) for k,v in key.items()},cert))
         run(bt / "apksigner.bat", "verify", staged)
         with zipfile.ZipFile(staged) as apk:
-            if apk.getinfo("assets/tetooo.mp4").compress_type != zipfile.ZIP_STORED:
+            if any(apk.getinfo("assets/"+video).compress_type != zipfile.ZIP_STORED for video in ("tetooo.mp4","mywishforfuture.mp4")):
                 raise ValueError("Video playback needs an uncompressed asset")
             if sorted(apk.namelist()) != sorted(files) or any(apk.read(n) != b for n,b in files.items()):
                 raise ValueError("Signed APK failed the installer inventory check")

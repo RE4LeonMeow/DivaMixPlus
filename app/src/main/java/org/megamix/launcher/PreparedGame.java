@@ -17,7 +17,7 @@ final class PreparedGame {
     private static final String MANIFEST="nx2a-data.json";
     private static final String[] MODULES={"main","sdk","subsdk0","subsdk1","subsdk2"};
     static File folder(Context c) {
-        File root=c.getExternalFilesDir(null);
+        File root=GameStorage.root(c);
         String dir=c.getSharedPreferences("library",0).getString("preparedDir","");
         return root==null || !dir.matches("pack-[0-9a-f-]{36}") ? root : new File(root,dir);
     }
@@ -134,7 +134,7 @@ final class PreparedGame {
         if(!ready(stage) || romBytes!=expected || romFiles!=rom.getInt("files"))throw new IOException("The prepared folder is incomplete.");
     }
     static synchronized void install(Context c,Uri tree,Set<String> ids,Progress progress,boolean phone) throws Exception {
-        File root=c.getExternalFilesDir(null);
+        File root=GameStorage.root(c);
         if(root==null)throw new IOException("Game storage is unavailable.");
         File stage=new File(root,"pack-"+UUID.randomUUID()), old=folder(c);
         File[] abandoned=root.listFiles(f -> f.isDirectory() && f.getName().matches("pack-[0-9a-f-]{36}") && !f.equals(old));
